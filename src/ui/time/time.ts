@@ -16,19 +16,23 @@ import {
   timeTicks,
   type Range,
   type View,
+  type WhoRow,
 } from "../../time/stats.ts";
 import {
   allDays,
   eraseAll,
   forgetHost,
   getIcons,
+  getNames,
   setIcon,
   getTracker,
   putDays,
   restoreHost,
   type DayRecord,
   type SiteIcons,
+  type WhoNames,
 } from "../../time/store.ts";
+import { whoHandle } from "../../time/who.ts";
 import { MIN_SESSION_SECONDS, formatDuration, type Session } from "../../time/tracker.ts";
 import { cardFonts, drawCard, postText } from "./card.ts";
 import { LineChart, type LinePoint } from "./line.ts";
@@ -49,6 +53,8 @@ let view: View = computeView([], range, site, Date.now());
 /** Visits still going, which count too, and move as they grow. */
 let openSessions: Session[] = [];
 let icons: SiteIcons = {};
+let names: WhoNames = {};
+const allWho = { who: false, seen: false };
 /** Sites whose browser icon has been asked for, so a site without one is only asked about once. */
 const iconAsked = new Set<string>();
 /** Whether the background answered: without it, nothing is being counted whatever this shows. */
@@ -428,6 +434,85 @@ function renderSites(): void {
   $("sitesEmpty").hidden = view.sites.length > 0;
 }
 
+// ---- who: channels and accounts ----------------------------------------------------------------
+
+/**
+ * "Marques Brownlee" with "@mkbhd" beside it. Just the handle when the page never showed a name,
+ * or when the name only differs in case ("xQc" for xqc, which reads better as the name).
+ */
+function whoNames(key: string): { name: string; handle: string | null } {
+  const handle = whoHandle(key);
+  const name = names[key];
+  if (!name) return { name: handle, handle: null };
+  if (name.toLowerCase() !== handle.replace(/^@/, "").toLowerCase()) return { name, handle };
+  return { name: handle.startsWith("@") ? handle : name, handle: null };
+}
+
+function renderWhoList(
+  which: "who" | "seen",
+  rows: WhoRow[],
+  value: (row: WhoRow) => string,
+): void {
+  const list = $(which);
+  const shown = allWho[which] ? rows : rows.slice(0, FIRST_ROWS);
+  const most = rows[0]?.value ?? 1;
+  list.replaceChildren(
+    ...shown.map((row) => {
+      const li = document.createElement("li");
+      li.dataset.key = row.key;
+      const line = document.createElement("div");
+      line.className = "site-row";
+      const label = document.createElement("span");
+      label.className = "site-label";
+      const { name, handle } = whoNames(row.key);
+      const title = document.createElement("span");
+      title.className = "site-name";
+      title.textContent = name;
+      label.append(siteIcon(row.site), title);
+      if (handle) {
+        const small = document.createElement("span");
+        small.className = "who-handle";
+        small.textContent = handle;
+        label.append(small);
+      }
+      const amount = document.createElement("span");
+      amount.className = "site-time";
+      amount.textContent = value(row);
+      const bar = document.createElement("span");
+      bar.className = "site-bar";
+      const fill = document.createElement("span");
+      fill.style.transform = `translateX(${(Math.max(row.value / most, 0.01) - 1) * 100}%)`;
+      bar.append(fill);
+      line.append(label, amount, bar);
+      line.setAttribute(
+        "aria-label",
+        `${name}${handle ? ` (${handle})` : ""} on ${row.site}: ${value(row)}`,
+      );
+      li.append(line);
+      return li;
+    }),
+  );
+  const more = $(which === "who" ? "moreWho" : "moreSeen");
+  more.hidden = rows.length <= FIRST_ROWS;
+  more.textContent = allWho[which] ? "Show fewer" : `Show all ${rows.length}`;
+  $(`${which}Empty`).hidden = rows.length > 0;
+}
+
+function renderWho(): void {
+  renderWhoList(
+    "who",
+    view.who,
+    (row) => `${formatDuration(row.value)} · ${Math.round(row.share * 100)}%`,
+  );
+  renderWhoList(
+    "seen",
+    view.seen,
+    (row) => `${Math.round(row.value)} ${row.value === 1 ? "post" : "posts"}`,
+  );
+  // Only X counts posts, so with another site picked there's nothing that could be here.
+  $("seenSection").hidden = !view.seen.length && Boolean(site) && site !== "x.com";
+}
+
 // ---- when ------------------------------------------------------------------------------------
 
 function buildHeat(): void {
@@ -567,6 +652,7 @@ function render(): void {
   renderSessions();
   void fillMissingIcons();
   renderSites();
+  renderWho();
   renderHeat();
   renderNumbers();
   renderNotices();
@@ -634,6 +720,7 @@ async function reload(): Promise<void> {
   days = await allDays();
   document.dispatchEvent(new Event("uh-time-loaded"));
   icons = await getIcons();
+  names = await getNames();
   openSessions = Object.values((await getTracker()).open).filter(
     (session) => session.seconds >= MIN_SESSION_SECONDS,
   );
@@ -736,6 +823,12 @@ function bind(): void {
     allRows = !allRows;
     renderSites();
   });
+  for (const which of ["who", "seen"] as const) {
+    $(which === "who" ? "moreWho" : "moreSeen").addEventListener("click", () => {
+      allWho[which] = !allWho[which];
+      renderWho();
+    });
+  }
   $("forgetSite").addEventListener("click", async () => {
     if (!site) return;
     const host = site;
