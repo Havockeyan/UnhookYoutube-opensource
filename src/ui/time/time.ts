@@ -61,7 +61,7 @@ const iconAsked = new Set<string>();
 let counting = true;
 let allRows = false;
 let tracking = true;
-let countingWho = true;
+let countingWho = false;
 let ignored: string[] = [];
 
 // ---- numbers that count to their new value --------------------------------------------------
@@ -745,7 +745,7 @@ async function loadSettings(): Promise<void> {
     STORAGE_KEYS.TIME_IGNORED,
   ]);
   tracking = raw[STORAGE_KEYS.TIME_TRACKING] !== false;
-  countingWho = raw[STORAGE_KEYS.TIME_WHO] !== false;
+  countingWho = raw[STORAGE_KEYS.TIME_WHO] === true;
   const list = raw[STORAGE_KEYS.TIME_IGNORED];
   ignored = Array.isArray(list) ? (list as string[]) : [];
 }

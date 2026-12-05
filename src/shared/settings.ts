@@ -14,7 +14,7 @@ export const STORAGE_KEYS = Object.freeze({
   EXCALIDRAW_CANVAS_ONLY: "excalidraw_canvas_only",
   /** Whether the time tracker counts; off only once someone turns it off. */
   TIME_TRACKING: "unhooked.time.enabled",
-  /** Whether it also counts channels, accounts and posts seen; off only once someone turns it off. */
+  /** Whether it also counts channels, accounts and posts seen; off until someone turns it on. */
   TIME_WHO: "unhooked.time.who",
   /** Sites the time tracker leaves out. */
   TIME_IGNORED: "unhooked.time.ignored",
@@ -35,7 +35,7 @@ export const STORAGE_KEYS = Object.freeze({
 export const DEFAULTS = Object.freeze({
   EXCALIDRAW_CANVAS_ONLY: false,
   TIME_TRACKING: true,
-  TIME_WHO: true,
+  TIME_WHO: false,
   TWITTER_FILM_BUTTON: true,
   TWITTER_WIDTH: 80,
   TWITTER_FONT_SIZE: 15,
@@ -46,6 +46,6 @@ export const DEFAULTS = Object.freeze({
   TWITCH_HOVER_DELAY_MS: 180,
 });
 
-/** Whether channels, accounts and posts seen are counted: both switches on. */
+/** Whether channels, accounts and posts seen are counted: time on, and this turned on by choice. */
 export const countsWho = (raw: Record<string, unknown>): boolean =>
-  raw[STORAGE_KEYS.TIME_TRACKING] !== false && raw[STORAGE_KEYS.TIME_WHO] !== false;
+  raw[STORAGE_KEYS.TIME_TRACKING] !== false && raw[STORAGE_KEYS.TIME_WHO] === true;

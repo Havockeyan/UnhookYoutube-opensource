@@ -10,7 +10,7 @@ Everything Unhooked keeps is in your browser's own extension storage on this com
 - **Your time**, while **Count my time** is on:
   - which sites you used, and for how long, by the hour and by visit;
   - each site's icon, kept as a picture so showing it never asks the site for it;
-  - with **Count channels and posts** also on: time per channel, streamer, community or account on YouTube, Twitch, X, Reddit, TikTok, Instagram, Threads and LinkedIn (its handle and the name its page shows), and on X how many posts from each account were on your screen, by the day.
+  - only if you turn on **Count channels and posts**, which is off until you do: time per channel, streamer, community or account on YouTube, Twitch, X, Reddit, TikTok, Instagram, Threads and LinkedIn (its handle and the name its page shows), and on X how many posts from each account were on your screen, by the day.
 - **Twitch's link log:** the last 25 links seen in chat, while the log is on.
 
 Unhooked never records the videos you watch, the posts you read or the pages you visit within a site. It records nothing from private windows, and nothing about sites you leave out. History older than 400 days is deleted.

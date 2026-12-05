@@ -181,6 +181,12 @@ const streams = await newPage();
 await stub(streams, [["https://www.twitch.tv/", page]]);
 await streams.goto("https://www.twitch.tv/SomeStreamer", { waitUntil: "load" });
 await streams.bringToFront();
+await until("a stream's site is counted", async () => (await spentOn("twitch.tv")) >= 1);
+check(
+  "but not whose stream it is, until channels are turned on",
+  (await whoSpent("twitch.tv/somestreamer")) === 0 && !Object.keys(await ext.timeNames()).length,
+);
+await ext.set({ "unhooked.time.who": true });
 await until(
   "time on a Twitch channel goes to the streamer",
   async () => (await whoSpent("twitch.tv/somestreamer")) >= 1,
@@ -693,19 +699,22 @@ check(
 );
 await app.setViewport({ width: 1280, height: 900 });
 const whoSwitch = () => app.$eval("#whoSwitch", (el) => [el.checked, el.disabled].join());
-await ext.set({ "unhooked.time.enabled": false });
+await ext.set({ "unhooked.time.enabled": false, "unhooked.time.who": false });
 await until(
   "channels can't be counted while time isn't",
   async () => (await whoSwitch()) === "false,true",
 );
 await ext.set({ "unhooked.time.enabled": true });
-await until("with time on, channels are too", async () => (await whoSwitch()) === "true,false");
+await until(
+  "with time on, channels stay off until chosen",
+  async () => (await whoSwitch()) === "false,false",
+);
 await app.$eval("#whoSwitch", (el) => el.click());
 await until(
-  "and they can be turned off on their own",
-  async () => (await ext.get("unhooked.time.who"))["unhooked.time.who"] === false,
+  "and can be turned on",
+  async () => (await ext.get("unhooked.time.who"))["unhooked.time.who"] === true,
 );
-await ext.set({ "unhooked.time.enabled": false, "unhooked.time.who": true });
+await ext.set({ "unhooked.time.enabled": false });
 check("no errors on the page", errors.length === 0, errors.join("; "));
 check("nothing on the page reached the network", outside.length === 0, outside.join(", "));
 

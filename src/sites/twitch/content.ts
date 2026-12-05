@@ -66,7 +66,7 @@ const owner = reportOwner(() => {
   return link ? { path: linkPath(link), name: textOf(title) } : null;
 });
 /** The two time switches, as last read: both must be on to say whose stream this is. */
-const time = { tracking: true, who: true };
+const time = { tracking: true, who: false };
 const counting = (): boolean => time.tracking && time.who;
 
 /** (Re)find the chat and attach to it. Safe to call whenever the page or settings change. */
@@ -82,7 +82,8 @@ function onSettingsChanged(changes: Record<string, { newValue?: unknown }>): voi
   settings.pills = flag(STORAGE_KEYS.TWITCH_LINK_PILLS, settings.pills);
   settings.log = flag(STORAGE_KEYS.TWITCH_URL_LOG_ENABLED, settings.log);
   time.tracking = flag(STORAGE_KEYS.TIME_TRACKING, time.tracking);
-  time.who = flag(STORAGE_KEYS.TIME_WHO, time.who);
+  if (STORAGE_KEYS.TIME_WHO in changes)
+    time.who = changes[STORAGE_KEYS.TIME_WHO]?.newValue === true;
   owner.update(counting());
   if (STORAGE_KEYS.PAUSED in changes)
     settings.paused = changes[STORAGE_KEYS.PAUSED]?.newValue === true;
@@ -136,7 +137,7 @@ async function init(): Promise<void> {
     STORAGE_KEYS.TIME_WHO,
   ]);
   time.tracking = stored[STORAGE_KEYS.TIME_TRACKING] !== false;
-  time.who = stored[STORAGE_KEYS.TIME_WHO] !== false;
+  time.who = stored[STORAGE_KEYS.TIME_WHO] === true;
   owner.update(counting());
   settings.paused = isPaused(stored);
   settings.pills = stored[STORAGE_KEYS.TWITCH_LINK_PILLS] !== false;
