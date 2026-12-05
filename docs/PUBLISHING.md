@@ -23,7 +23,7 @@ The listing should present Unhooked as an independent Unhook-style extension, ke
 
 ## Store submission
 
-Use the Chrome Web Store, Microsoft Edge Add-ons, or addons.mozilla.org dashboards (Brave installs from the Chrome listing). Prepare a description, screenshots, a support URL and a public privacy policy; this repository does not publish automatically.
+Use the Chrome Web Store, Microsoft Edge Add-ons, or addons.mozilla.org dashboards (Brave installs from the Chrome listing). Prepare a description, screenshots and a support URL; the privacy policy is [PRIVACY.md](../PRIVACY.md), linked from GitHub. This repository does not publish automatically.
 
 Permission justifications must match the manifest:
 

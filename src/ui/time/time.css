@@ -637,6 +637,14 @@ td:last-child {
   padding-top: 18px;
   border-top: 1px solid var(--rule);
 }
+.foot-switches {
+  display: grid;
+  gap: 10px;
+}
+.foot-switch:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
 .foot-switch {
   display: flex;
   align-items: center;

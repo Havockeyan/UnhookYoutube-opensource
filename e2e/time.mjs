@@ -262,6 +262,21 @@ await feed.goto("https://x.com/home", { waitUntil: "load" });
 await sleep(17_000);
 check("a site left out counts no posts", (await seenOf("x.com/@alice")) === 2);
 await ext.set({ "unhooked.time.ignored": [] });
+
+// Channels and posts switched off: the sites still count, whose they were doesn't.
+await ext.set({ "unhooked.time.who": false });
+await feed.goto("https://x.com/home", { waitUntil: "load" });
+await feed.bringToFront();
+await sleep(17_000);
+check("with channels off, no posts are counted", (await seenOf("x.com/@alice")) === 2);
+const channelBefore = await whoSpent("youtube.com/@otherone");
+const siteBefore = await spentOn("youtube.com");
+await tube.bringToFront();
+await sleep(2500);
+await ext.timeDays();
+check("nor time on a channel", (await whoSpent("youtube.com/@otherone")) === channelBefore);
+check("while the site's time still counts", (await spentOn("youtube.com")) > siteBefore);
+await ext.set({ "unhooked.time.who": true });
 for (const tab of [streams, tube, feed]) await tab.close();
 
 // A page reading everything mustn't be handed a year of browsing.
@@ -311,6 +326,11 @@ const url = `chrome-extension://${new URL(worker.url()).host}/ui/time/index.html
 const app = await newPage({ width: 1280, height: 900 });
 const errors = [];
 app.on("pageerror", (error) => errors.push(error.message));
+// Everything it shows is the extension's own: not a single request leaves the browser.
+const outside = [];
+app.on("request", (request) => {
+  if (!/^(chrome-extension|data|blob):/.test(request.url())) outside.push(request.url());
+});
 await app.goto(url, { waitUntil: "load" });
 await app.bringToFront();
 
@@ -671,7 +691,23 @@ check(
   "no sideways scrolling on a phone-sized window",
   await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
 );
+await app.setViewport({ width: 1280, height: 900 });
+const whoSwitch = () => app.$eval("#whoSwitch", (el) => [el.checked, el.disabled].join());
+await ext.set({ "unhooked.time.enabled": false });
+await until(
+  "channels can't be counted while time isn't",
+  async () => (await whoSwitch()) === "false,true",
+);
+await ext.set({ "unhooked.time.enabled": true });
+await until("with time on, channels are too", async () => (await whoSwitch()) === "true,false");
+await app.$eval("#whoSwitch", (el) => el.click());
+await until(
+  "and they can be turned off on their own",
+  async () => (await ext.get("unhooked.time.who"))["unhooked.time.who"] === false,
+);
+await ext.set({ "unhooked.time.enabled": false, "unhooked.time.who": true });
 check("no errors on the page", errors.length === 0, errors.join("; "));
+check("nothing on the page reached the network", outside.length === 0, outside.join(", "));
 
 await close();
 finish();

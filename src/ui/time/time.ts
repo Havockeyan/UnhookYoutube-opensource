@@ -61,6 +61,7 @@ const iconAsked = new Set<string>();
 let counting = true;
 let allRows = false;
 let tracking = true;
+let countingWho = true;
 let ignored: string[] = [];
 
 // ---- numbers that count to their new value --------------------------------------------------
@@ -303,8 +304,15 @@ function siteIcon(host: string): HTMLElement {
   return slot;
 }
 
-/** Its saved icon: from the tab when it was in front, or from the browser's own favicons. */
-const iconSrc = (host: string): string | undefined => icons[host]?.src;
+/**
+ * Its saved icon: from the tab when it was in front, or from the browser's own favicons. Only ever
+ * as data, so the page never asks a site for anything; an address saved by an older version is
+ * left unshown.
+ */
+const iconSrc = (host: string): string | undefined => {
+  const src = icons[host]?.src;
+  return src?.startsWith("data:image/") ? src : undefined;
+};
 
 function refreshIcon(slot: HTMLElement, host: string): void {
   const src = iconSrc(host);
@@ -680,6 +688,9 @@ function renderNotices(): void {
     notice.append(restart);
   }
   $<HTMLInputElement>("trackSwitch").checked = tracking;
+  const whoSwitch = $<HTMLInputElement>("whoSwitch");
+  whoSwitch.checked = tracking && countingWho;
+  whoSwitch.disabled = !tracking;
   const line = $("ignored");
   line.hidden = ignored.length === 0;
   line.replaceChildren();
@@ -728,8 +739,13 @@ async function reload(): Promise<void> {
 }
 
 async function loadSettings(): Promise<void> {
-  const raw = await ext.storage.local.get([STORAGE_KEYS.TIME_TRACKING, STORAGE_KEYS.TIME_IGNORED]);
+  const raw = await ext.storage.local.get([
+    STORAGE_KEYS.TIME_TRACKING,
+    STORAGE_KEYS.TIME_WHO,
+    STORAGE_KEYS.TIME_IGNORED,
+  ]);
   tracking = raw[STORAGE_KEYS.TIME_TRACKING] !== false;
+  countingWho = raw[STORAGE_KEYS.TIME_WHO] !== false;
   const list = raw[STORAGE_KEYS.TIME_IGNORED];
   ignored = Array.isArray(list) ? (list as string[]) : [];
 }
@@ -861,6 +877,13 @@ function bind(): void {
     await loadSettings();
     render();
   });
+  $("whoSwitch").addEventListener("change", async (event) => {
+    await ext.storage.local.set({
+      [STORAGE_KEYS.TIME_WHO]: (event.target as HTMLInputElement).checked,
+    });
+    await loadSettings();
+    render();
+  });
   $("eraseAll").addEventListener("click", async () => {
     const kept = await allDays();
     await eraseAll();
@@ -914,7 +937,11 @@ function bind(): void {
   }, LIVE_MS);
   ext.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes[STORAGE_KEYS.TIME_TRACKING] || changes[STORAGE_KEYS.TIME_IGNORED]) {
+    if (
+      changes[STORAGE_KEYS.TIME_TRACKING] ||
+      changes[STORAGE_KEYS.TIME_WHO] ||
+      changes[STORAGE_KEYS.TIME_IGNORED]
+    ) {
       void loadSettings().then(render);
     }
   });

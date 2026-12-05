@@ -1,7 +1,7 @@
 /** YouTube: hide controls (controls.css, gated on <html> classes) in every frame, including embeds. */
 import { runPageController } from "../../shared/page-runtime.ts";
 import { youTubeOptions } from "../../shared/preferences.ts";
-import { STORAGE_KEYS } from "../../shared/settings.ts";
+import { countsWho } from "../../shared/settings.ts";
 import { linkPath, reportOwner, textOf, type Owner } from "../../time/page.ts";
 import { setFillOptions, startFill, stopFill, tabFills } from "./fill.ts";
 import { applyOptionClasses, type YouTubeOptions } from "./options.ts";
@@ -81,7 +81,7 @@ runPageController({
   documentEvents: ["yt-navigate-finish"],
   render(raw, html) {
     options = youTubeOptions(raw);
-    owner?.update(raw[STORAGE_KEYS.TIME_TRACKING] !== false);
+    owner?.update(countsWho(raw));
     const fills = options.fillTheater || (isTopFrame && tabFills());
     applyOptionClasses(
       html,

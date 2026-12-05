@@ -65,7 +65,9 @@ const owner = reportOwner(() => {
   const link = title?.closest("a[href]");
   return link ? { path: linkPath(link), name: textOf(title) } : null;
 });
-let counting = true;
+/** The two time switches, as last read: both must be on to say whose stream this is. */
+const time = { tracking: true, who: true };
+const counting = (): boolean => time.tracking && time.who;
 
 /** (Re)find the chat and attach to it. Safe to call whenever the page or settings change. */
 function start(): void {
@@ -79,8 +81,9 @@ function onSettingsChanged(changes: Record<string, { newValue?: unknown }>): voi
     key in changes ? changes[key]?.newValue !== false : fallback;
   settings.pills = flag(STORAGE_KEYS.TWITCH_LINK_PILLS, settings.pills);
   settings.log = flag(STORAGE_KEYS.TWITCH_URL_LOG_ENABLED, settings.log);
-  counting = flag(STORAGE_KEYS.TIME_TRACKING, counting);
-  owner.update(counting);
+  time.tracking = flag(STORAGE_KEYS.TIME_TRACKING, time.tracking);
+  time.who = flag(STORAGE_KEYS.TIME_WHO, time.who);
+  owner.update(counting());
   if (STORAGE_KEYS.PAUSED in changes)
     settings.paused = changes[STORAGE_KEYS.PAUSED]?.newValue === true;
 
@@ -105,7 +108,7 @@ function onSettingsChanged(changes: Record<string, { newValue?: unknown }>): voi
  */
 function watchNavigation(): void {
   const restart = () => {
-    owner.update(counting);
+    owner.update(counting());
     detach();
     start();
   };
@@ -130,9 +133,11 @@ async function init(): Promise<void> {
     STORAGE_KEYS.PAUSED,
     STORAGE_KEYS.LEGACY_YOUTUBE_OPTIONS,
     STORAGE_KEYS.TIME_TRACKING,
+    STORAGE_KEYS.TIME_WHO,
   ]);
-  counting = stored[STORAGE_KEYS.TIME_TRACKING] !== false;
-  owner.update(counting);
+  time.tracking = stored[STORAGE_KEYS.TIME_TRACKING] !== false;
+  time.who = stored[STORAGE_KEYS.TIME_WHO] !== false;
+  owner.update(counting());
   settings.paused = isPaused(stored);
   settings.pills = stored[STORAGE_KEYS.TWITCH_LINK_PILLS] !== false;
   settings.log = stored[STORAGE_KEYS.TWITCH_URL_LOG_ENABLED] !== false;

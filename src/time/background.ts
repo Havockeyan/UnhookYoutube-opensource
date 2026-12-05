@@ -4,7 +4,7 @@
  * IndexedDB, so the browser stopping the background between events loses nothing.
  */
 import { ext } from "../shared/ext-api.ts";
-import { STORAGE_KEYS } from "../shared/settings.ts";
+import { STORAGE_KEYS, countsWho } from "../shared/settings.ts";
 import {
   commit,
   commitSeen,
@@ -47,10 +47,15 @@ const ICON_MOST_BYTES = 24_000;
 /** Sites whose icon has been looked at since the background last started. */
 const iconChecked = new Set<string>();
 
-/** The tab's icon as data: Chromium's cache for its own, or what the browser reports otherwise. */
+/**
+ * The tab's icon as data, so showing it never touches the network: the tab's own when it's data
+ * already, or Chromium's cache. An icon only reachable at an address isn't kept, because showing
+ * it would ask that site for it (cookies and all) each time the time page opens.
+ */
 async function iconOf(tabUrl: string, favIconUrl: string): Promise<string | null> {
-  if (favIconUrl.startsWith("data:")) return favIconUrl;
-  if (!ext.runtime.getManifest().permissions?.includes("favicon")) return favIconUrl;
+  if (favIconUrl.startsWith("data:image/"))
+    return favIconUrl.length <= ICON_MOST_BYTES * 2 ? favIconUrl : null;
+  if (!ext.runtime.getManifest().permissions?.includes("favicon")) return null;
   const url = new URL(ext.runtime.getURL("_favicon/"));
   url.searchParams.set("pageUrl", tabUrl);
   url.searchParams.set("size", "32");
@@ -109,9 +114,9 @@ const MOST_PER_REPORT = 500;
 /** Posts a page saw, by account. Only for a page that's counted, under its own site's accounts. */
 async function takeSeen(report: SeenReport, tab: chrome.tabs.Tab): Promise<void> {
   if (tab.incognito || !tab.url) return;
-  const { enabled, ignored } = await settings();
+  const { who, ignored } = await settings();
   const host = siteOfUrl(tab.url);
-  if (!enabled || !host || ignored.includes(host)) return;
+  if (!who || !host || ignored.includes(host)) return;
   const seen: Record<string, number> = {};
   const names: Record<string, string> = {};
   for (const [path, count] of Object.entries(report.seen ?? {})) {
@@ -141,11 +146,16 @@ export async function frontTab(): Promise<FrontTab | null> {
   };
 }
 
-async function settings(): Promise<{ enabled: boolean; ignored: string[] }> {
-  const raw = await ext.storage.local.get([STORAGE_KEYS.TIME_TRACKING, STORAGE_KEYS.TIME_IGNORED]);
+async function settings(): Promise<{ enabled: boolean; who: boolean; ignored: string[] }> {
+  const raw = await ext.storage.local.get([
+    STORAGE_KEYS.TIME_TRACKING,
+    STORAGE_KEYS.TIME_WHO,
+    STORAGE_KEYS.TIME_IGNORED,
+  ]);
   const ignored = raw[STORAGE_KEYS.TIME_IGNORED];
   return {
     enabled: raw[STORAGE_KEYS.TIME_TRACKING] !== false,
+    who: countsWho(raw),
     ignored: Array.isArray(ignored) ? (ignored as string[]) : [],
   };
 }
@@ -161,7 +171,7 @@ async function setHeartbeat(on: boolean): Promise<void> {
 export const step = (readFront: () => Promise<FrontTab | null> = frontTab): Promise<void> =>
   inTurn(async () => {
     const now = Date.now();
-    const { enabled, ignored } = await settings();
+    const { enabled, who: countWho, ignored } = await settings();
     const tab = await readFront();
     const host = hostToCount(tab, enabled, ignored);
     const state = await getTracker();
@@ -169,7 +179,7 @@ export const step = (readFront: () => Promise<FrontTab | null> = frontTab): Prom
     const open = Object.fromEntries(
       Object.entries(state.open).filter(([name]) => !ignored.includes(name)),
     );
-    const who = host && tab ? await whoInFront(tab).catch(() => null) : null;
+    const who = host && tab && countWho ? await whoInFront(tab).catch(() => null) : null;
     const wentIdle = tab?.idle === "idle" && !tab.audible;
     const next = advance({ ...state, open }, now, host, wentIdle, who);
     await commit(next.slices, next.closed);
@@ -194,7 +204,12 @@ export function initTimeTracker(): void {
   ext.idle?.onStateChanged.addListener(onEvent);
   ext.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes[STORAGE_KEYS.TIME_TRACKING] || changes[STORAGE_KEYS.TIME_IGNORED]) onEvent();
+    if (
+      changes[STORAGE_KEYS.TIME_TRACKING] ||
+      changes[STORAGE_KEYS.TIME_WHO] ||
+      changes[STORAGE_KEYS.TIME_IGNORED]
+    )
+      onEvent();
   });
   ext.alarms?.onAlarm.addListener((alarm) => {
     if (alarm.name === HEARTBEAT) onEvent();
@@ -213,9 +228,14 @@ export function initTimeTracker(): void {
       const report = message as PageWho & { action: string };
       pages.set(tab.id, { url: report.url, path: report.path, name: report.name });
       const key = keyOf(report, report.url);
-      // Nothing from a private window is kept, not even a name.
+      // Nothing from a private window is kept, not even a name, nor from a site left out.
       if (key && report.name && !tab.incognito)
-        void setNames({ [key]: report.name }).catch(() => {});
+        void settings()
+          .then(({ who, ignored }) => {
+            const host = siteOfUrl(report.url);
+            if (who && host && !ignored.includes(host)) return setNames({ [key]: report.name! });
+          })
+          .catch(() => {});
       if (tab.active) onEvent();
       return false;
     }

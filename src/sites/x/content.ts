@@ -7,7 +7,7 @@ import { ext } from "../../shared/ext-api.ts";
 import { FILM_START } from "../film/protocol.ts";
 import { runPageController } from "../../shared/page-runtime.ts";
 import { isPaused, siteSwitchOn } from "../../shared/switches.ts";
-import { DEFAULTS, STORAGE_KEYS } from "../../shared/settings.ts";
+import { DEFAULTS, STORAGE_KEYS, countsWho } from "../../shared/settings.ts";
 import { countSeenPosts, watchPosts } from "./seen.ts";
 
 const numberOr = (value: unknown, fallback: number): number =>
@@ -124,10 +124,7 @@ runPageController({
   render(raw, html) {
     const on = !isPaused(raw) && siteSwitchOn(raw, "x");
     // Counting is the time page's, so it follows that switch, not X's.
-    watchPostsFor(
-      on && raw[STORAGE_KEYS.TWITTER_FILM_BUTTON] !== false,
-      raw[STORAGE_KEYS.TIME_TRACKING] !== false,
-    );
+    watchPostsFor(on && raw[STORAGE_KEYS.TWITTER_FILM_BUTTON] !== false, countsWho(raw));
     html.classList.toggle("uh-x-center", on && raw[STORAGE_KEYS.TWITTER_CENTER_TIMELINE] === true);
     const width = numberOr(raw[STORAGE_KEYS.TWITTER_WIDTH], DEFAULTS.TWITTER_WIDTH);
     setVariable(html, "--twitter-width", `${width}%`);

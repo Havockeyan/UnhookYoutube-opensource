@@ -148,7 +148,7 @@ The numbers, and how to reproduce them, are in [docs/PERFORMANCE.md](docs/PERFOR
 
 ## Privacy and permissions
 
-There is no account, server or analytics. Your settings and history stay in your browser.
+There is no account, server or analytics. Your settings and history stay in your browser. The full policy is in [PRIVACY.md](PRIVACY.md).
 
 Network use comes from one feature: **Twitch link pills** look up links that appear in chat, while pills are on (oEmbed endpoints on youtube.com, reddit.com, vimeo.com, open.spotify.com and publish.x.com, X's embed service on cdn.syndication.twimg.com, the GitHub API, and pages on x.com, github.com, imgur.com and lakebed.app; pictures load from i.ytimg.com and pbs.twimg.com, and each link's site icon from icons.duckduckgo.com, which gets the domain and nothing else, and playing a preview loads youtube-nocookie.com's player or a video from video.twimg.com). Nothing is sent to us. Turn pills off to stop them.
 
@@ -164,7 +164,9 @@ Network use comes from one feature: **Twitch link pills** look up links that app
 | **Only if you ask:** one site | The wand on a site that isn't listed |
 | **Only if you ask:** all sites | Film mode's pictures, the first time you need one that way, or previews of any link in Twitch chat. Previews read a link's page when you point at it, without your accounts, and never on your own network. |
 
-**Your time** records which sites you spent time on, by the hour, and each site's icon. On the social sites it also records time per channel or account (its handle, and the name its page shows) and, on X, how many posts from each account were on your screen, by the day. It never records videos, posts or other addresses within a site. It all stays in your browser's own storage, is never uploaded, and isn't part of Move settings; the share card and recap don't include channels or accounts. **Forget and stop counting** on a site removes its channels and accounts too, and **Erase everything** removes all of it.
+**Your time** records which sites you spent time on, by the hour, and each site's icon, kept as a picture so showing it never asks the site for it. With **Count channels and posts** on (its own switch on the time page), it also records time per channel or account on the social sites (its handle, and the name its page shows) and, on X, how many posts from each account were on your screen, by the day. It never records videos, posts or other addresses within a site, and nothing from private windows or from sites you leave out. It all stays in your browser's own storage, is never uploaded, and isn't part of Move settings; the share card and recap don't include channels or accounts. **Forget and stop counting** on a site removes its channels and accounts too, and **Erase everything** removes all of it.
+
+The extension's own pages (the popup, **Your time** and the rest) can't reach the network at all: each sets a content security policy that only allows the extension's own files, and the tests check it.
 
 ## Development
 
