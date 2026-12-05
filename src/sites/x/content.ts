@@ -62,7 +62,8 @@ function filmSlot(post: HTMLElement): HTMLElement {
  * keeps X's own rhythm. X can draw actions after the rest, so this is checked again every time.
  */
 function placeSlot(row: HTMLElement, slot: HTMLElement): void {
-  const share = [...row.children].filter((child) => child !== slot).at(-1) ?? null;
+  const last = row.lastElementChild;
+  const share = last === slot ? slot.previousElementSibling : last;
   if (slot.parentElement === row && slot.nextElementSibling === share) return;
   // X's icons change size between the timeline and a post's own page, so copy them, not a number.
   const neighbour = share?.querySelector("svg") ?? row.querySelector("svg");
